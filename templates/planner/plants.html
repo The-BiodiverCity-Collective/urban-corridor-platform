@@ -124,7 +124,8 @@
     <ul class="flex gap-4 list-none p-0">
       <li><a class="btn-blue btn-sm " href="{% url "species" %}"><i class="fa fa-fw fa-leaf"></i> {{ _("Browse plants") }}</a></li>
       <li><a class="btn-blue btn-sm " href="{% url "species_search" %}"><i class="fa fa-fw fa-search"></i> {{ _("Search plants") }}</a></li>
-      <li><a class="btn-blue btn-sm " href="{% url "planner_plants_bulk_add" GARDEN_ID %}"><i class="fa fa-fw fa-plus"></i> {{ _("Bulk add") }}</a></li>
+      <li><a class="btn-blue btn-sm " href="{% url "planner_plants_bulk_add" GARDEN_ID %}"><i class="fa fa-fw fa-line-columns"></i> {{ _("Bulk add") }}</a></li>
+      <li><a class="btn-blue btn-sm " href="{% url "planner_search_inaturalist" GARDEN_ID %}"><i class="fa fa-fw fa-plus"></i> {{ _("Add non-indigenous species") }}</a></li>
     </ul>
   </div>
 

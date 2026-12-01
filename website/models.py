@@ -953,6 +953,18 @@ class Species(models.Model):
         ordering = ["name"]
         verbose_name_plural = "Species"
 
+    def save(self, *args, **kwargs):
+        # If the genus is not set, let's look it up and save (and add if need be)
+        if not self.genus_id:
+            name = self.name
+            genus = Genus.objects.filter(name=name.split()[0])
+            if genus:
+                genus = genus[0]
+            else:
+                genus = Genus.objects.create(name=name.split()[0])
+            self.genus = genus
+        super().save(*args, **kwargs)
+
     def get_absolute_url(self):
         return reverse("species", args=[self.id])
 

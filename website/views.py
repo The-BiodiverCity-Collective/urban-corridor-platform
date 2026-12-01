@@ -30,6 +30,7 @@ from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
+from django.utils.html import format_html
 from django.views.decorators.csrf import csrf_exempt
 
 import folium
@@ -96,6 +97,8 @@ def get_site(request):
 def get_garden(request, id, silent_fail=False):
     if request.user.is_authenticated:
         garden = Garden.objects_unfiltered.filter(pk=id, user=request.user)
+        if not garden and request.user.is_staff and id:
+            garden = Garden.objects_unfiltered.filter(pk=id)
         if garden:
             garden = garden[0]
             if garden.id != request.COOKIES.get("garden_id"):
@@ -980,6 +983,42 @@ def species_list(request, genus=None, family=None, vegetation_type=None, garden=
 
     return render(request, "species/list.html", context)
 
+def species_search_inaturalist(request, garden):
+
+    if not (garden := get_garden(request, garden)):
+        return redirect("planner")
+
+    if "selected" in request.GET:
+        species_name = request.GET["selected"]
+        species = Species.objects.filter(name=species_name)
+        if not species:
+            species = Species.objects.create(name=species_name)
+            species.get_taxa_info()
+        else:
+            species = species.first()
+        try:
+            GardenSpecies.objects.create(species=species, garden=garden, status="PRESENT")
+        except Exception as e:
+            messages.error(
+                request,
+                format_html(
+                    '{}<hr class="mt-3 mb-3">This is the technical error from the system: <br><strong>{}</strong>',
+                    _("We could not add this property. It likely already exists in your portfolio. "
+                      "Please review and try again if needed."),
+                    str(e),
+                ),
+            )
+        return redirect(request.path + f"?added={species.id}")
+
+    context = {
+        "load_select2": True,
+        "species": Species.objects.get(pk=request.GET["added"]) if "added" in request.GET else None,
+        "menu": "planner",
+        "page": "plants",
+        "garden": garden,
+    }
+    return render(request, "species/search.inaturalist.html", context)
+
 def rehabilitation_assessment(request, title="Assess and imagine"):
     if "next" in request.POST:
         if title == "Assess and imagine":
@@ -1082,6 +1121,7 @@ def species(request, id):
         "photo": photo,
         "nursery_stock": NurseryInventory.objects.filter(species=info, nursery__site=site).order_by("nursery", "price"),
         "main_classes": "relative",
+        "is_corridor_species": True if site in info.site.all() else False,
     }
 
     return render(request, "species/profile.html", context)
@@ -2162,7 +2202,7 @@ def account_form(request):
             messages.error(request, _("An account with this e-mail already exists. Enter a different e-mail or log into your other account."))
         elif email and name:
             user.email = email
-            if "password" in request.POST:
+            if "password" in request.POST and request.POST.get("password"):
                 user.set_password(request.POST["password"])
             user.first_name = name
             user.save()
@@ -2734,6 +2774,7 @@ def planner_suggestions(request, id):
         "in_garden_future": Species.objects.filter(garden_plants__garden=garden, garden_plants__status="FUTURE"),
         "hide_species_tabs": True,
         "filter_text": filter_text,
+        "view": view,
 
         # Because we have tabs above the <main>, we need to unround the top-left corner if the first tab is active
         "main_classes": "rounded-tl-none" if view == "photos-data" or not view else None,

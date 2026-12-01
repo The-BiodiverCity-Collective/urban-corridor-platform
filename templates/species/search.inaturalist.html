@@ -1,0 +1,125 @@
+{% extends "_base.html" %}
+{% load static %}
+
+{% block title %}
+  {{ _("Add non-indigenous species") }} | {{ garden }}
+{% endblock %}
+
+{% block content %}
+
+  <h2>{{ _("Add non-indigenous species") }}</h2>
+  {% if request.GET.added %}
+    <div class="alert alert-success">
+      <a href="{{ species.get_absolute_url }}">{{ species }}</a> was added to your garden.
+    </div>
+  {% endif %}
+  <p>{{ _("If you have species in your garden that are not indigenous, please add them here.") }}</p>
+
+  <div class="mb-4">
+    <select id="search_species" style="width: 100%;" name="name">
+      <option disabled selected hidden>{{ _("Search by scientific or common name...") }}</option>
+    </select>
+  </div>
+
+  <div class="relative z-10 hidden modal" id="inat_modal" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="fixed inset-0 bg-gray-500/75 transition-opacity" aria-hidden="true"></div>
+    <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+      <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+        <div class="relative transform overflow-hidden rounded-lg bg-white px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-sm sm:p-6">
+          <div>
+            <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-amber-100">
+              <i class="fa fa-spinner fa-spin"></i>
+            </div>
+            <div class="mt-3 text-center sm:mt-5">
+              <h3 class="text-base font-semibold text-gray-900" id="modal-title">{{ _("Loading iNaturalist information...") }}</h3>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-10">
+    <a href="{% url "planner_plants" garden.id %}" class="btn-white">
+      <i class="fa fa-arrow-left"></i>
+      {{ _("Back to my plant lists") }}
+      <i class="fas fa-seedling ml-2"></i>
+    </a>
+  </div>
+
+{% endblock %}
+
+{% block js %}
+<script type="text/javascript">
+$(function () {
+  $("#search_species").select2({
+    placeholder: "Search plants…",
+    minimumInputLength: 3,
+    ajax: {
+      url: "https://api.inaturalist.org/v1/taxa/autocomplete",
+      dataType: "json",
+      delay: 300,
+      data: function (params) {
+        return {
+          q: params.term,
+          taxon_id: 47126, // Plantae
+          locale: "en",
+          rank: "species",
+          per_page: 20
+        };
+      },
+      processResults: function (data) {
+        const results = (data.results || [])
+          .sort((a, b) => a.name.localeCompare(b.name, "en"))
+          .map(function (taxon) {
+            return {
+              id: taxon.id,
+              text: taxon.name,
+              scientificName: taxon.name,
+              commonName: taxon.preferred_common_name || ""
+            };
+          });
+
+        const moreAvailable =
+          Number(data.total_results) > results.length;
+
+        if (moreAvailable) {
+          results.push({
+            id: "__more__",
+            text: "{{ _("More matches, keep typing") }}",
+            isHint: true,
+            disabled: true
+          });
+        }
+
+        return { results: results };
+      },
+    },
+    templateResult: function (item) {
+      if (item.isHint) return $("<span>").text(item.text);
+      if (!item.id) return item.text;
+
+      const $label = $("<span>").append(
+        $("<em>").text(item.scientificName)
+      );
+
+      if (item.commonName) {
+        $label.append(document.createTextNode(" - " + item.commonName));
+      }
+
+      return $label;
+    },
+    templateSelection: function (item) {
+      return item.scientificName || item.text;
+    }
+  });
+
+  $("#search_species").on("select2:select", function (event) {
+    $("#inat_modal").show("fast");
+    window.location.href = "?selected=" + encodeURIComponent(event.params.data.scientificName);
+  });
+
+});
+</script>
+  
+{% endblock %}
